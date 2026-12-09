@@ -168,16 +168,28 @@
       function drawGoalie(g, isPlayer) {
         const dir=isPlayer?1:-1;
         ctx.save();ctx.translate(g.x,g.y);
-        // The shaft points back toward the crease; the broad pocket is the blocking face.
-        ctx.strokeStyle='#e2d8bf';ctx.lineWidth=7;ctx.lineCap='round';
-        ctx.beginPath();ctx.moveTo(-dir*4,dir*14);ctx.lineTo(-dir*38,dir*52);ctx.stroke();
-        ctx.strokeStyle=isPlayer?'#a8d4ff':'#ffd27a';ctx.lineWidth=4;
-        ctx.beginPath();ctx.moveTo(dir*8,-42);ctx.quadraticCurveTo(dir*30,-30,dir*30,0);ctx.quadraticCurveTo(dir*30,30,dir*8,42);ctx.stroke();
-        ctx.strokeStyle='#eaf3e7';ctx.lineWidth=2.5;
-        ctx.beginPath();ctx.moveTo(dir*8,-42);ctx.quadraticCurveTo(-dir*12,-32,-dir*12,0);ctx.quadraticCurveTo(-dir*12,32,dir*8,42);ctx.stroke();
-        ctx.strokeStyle='#dbe7d7';ctx.lineWidth=1;
-        for(let i=-30;i<=30;i+=10){ctx.beginPath();ctx.moveTo(-dir*8,i);ctx.lineTo(dir*20,i*.65);ctx.stroke();}
-        ctx.fillStyle=isPlayer?'#a8d4ff':'#ffd27a';ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.fill();
+        const color=isPlayer?'#a8d4ff':'#ffd27a';
+        ctx.lineCap='round';ctx.lineJoin='round';
+        // The shaft joins the narrow throat at the base of a broad, oval goalie head.
+        const shaft=ctx.createLinearGradient(-dir*42,dir*67,dir*10,dir*29);
+        shaft.addColorStop(0,'#6f5234');shaft.addColorStop(.48,'#c6ad81');shaft.addColorStop(1,'#eee2c7');
+        ctx.strokeStyle=shaft;ctx.lineWidth=7;
+        ctx.beginPath();ctx.moveTo(-dir*42,dir*67);ctx.lineTo(dir*7,dir*31);ctx.stroke();
+        ctx.strokeStyle='#f6edda';ctx.lineWidth=1.3;
+        ctx.beginPath();ctx.moveTo(-dir*42,dir*67);ctx.lineTo(dir*7,dir*31);ctx.stroke();
+        ctx.strokeStyle=isPlayer?'#477fb2':'#b58126';ctx.lineWidth=2.5;
+        for(let i=0;i<4;i++){const x=-dir*(33-i*4),y=dir*(59-i*5);ctx.beginPath();ctx.moveTo(x-dir*2,y-dir*2);ctx.lineTo(x+dir*2,y+dir*2);ctx.stroke();}
+
+        const head=()=>{ctx.beginPath();ctx.moveTo(dir*7,-39);ctx.quadraticCurveTo(dir*43,-38,dir*43,0);ctx.quadraticCurveTo(dir*43,38,dir*7,39);ctx.quadraticCurveTo(-dir*7,29,-dir*7,0);ctx.quadraticCurveTo(-dir*7,-29,dir*7,-39);ctx.closePath();};
+        head();ctx.fillStyle=isPlayer?'#a8d4ff20':'#ffd27a20';ctx.fill();
+        ctx.save();head();ctx.clip();
+        ctx.strokeStyle='#f7f1e4';ctx.lineWidth=1.25;
+        for(let y=-34;y<=34;y+=9){ctx.beginPath();ctx.moveTo(-dir*12,y);ctx.lineTo(dir*48,y);ctx.stroke();}
+        for(let x=-7;x<=42;x+=8){ctx.beginPath();ctx.moveTo(dir*x,-44);ctx.lineTo(dir*(x+8),44);ctx.stroke();}
+        ctx.restore();
+        head();ctx.strokeStyle=color;ctx.lineWidth=4.5;ctx.stroke();
+        ctx.strokeStyle='#f1e9d8';ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(dir*7,dir*30);ctx.lineTo(dir*2,dir*37);ctx.lineTo(-dir*6,dir*35);ctx.stroke();
         ctx.restore();
       }
       function drawBall() {
@@ -212,20 +224,28 @@
         player.y+=player.vy*playerSpeed*dt;
         if(player.vy===0) player.y+=(player.targetY-player.y)*Math.min(1,dt*14);
         player.y=Math.max(54,Math.min(H-54,player.y));
-        const desired=ball.vx>0?predictBallY():H/2;
-        rival.targetY+=Math.max(-1,Math.min(1,desired-rival.targetY))*Math.min(1,dt*6);
-        const gap=rival.targetY-rival.y; rival.y+=Math.max(-360*dt,Math.min(360*dt,gap));
+        // Read the shot when it approaches, then keep tracking its path between saves.
+        const desired=ball.vx>0?predictBallY():ball.y+ball.vy*.24;
+        rival.targetY+=Math.max(-1,Math.min(1,desired-rival.targetY))*Math.min(1,dt*9);
+        const gap=rival.targetY-rival.y; rival.y+=Math.max(-480*dt,Math.min(480*dt,gap));
         rival.y=Math.max(54,Math.min(H-54,rival.y));
         ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
         if(ball.y<30+ball.r){ball.y=30+ball.r;ball.vy=Math.abs(ball.vy);}
         if(ball.y>H-30-ball.r){ball.y=H-30-ball.r;ball.vy=-Math.abs(ball.vy);}
         if(ball.vx<0 && ball.x-ball.r<=player.x+17) {
           if(Math.abs(ball.y-player.y)<=54) paddleHit(player,true);
-          else if(ball.x<24) {endPoint('rival');return;}
         }
         if(ball.vx>0 && ball.x+ball.r>=rival.x-17) {
           if(Math.abs(ball.y-rival.y)<=54) paddleHit(rival,false);
-          else if(ball.x>W-24) {endPoint('player');return;}
+        }
+        const mouthTop=H/2-70+ball.r, mouthBottom=H/2+70-ball.r;
+        if(ball.vx<0 && ball.x-ball.r<=32) {
+          if(ball.y>=mouthTop && ball.y<=mouthBottom){endPoint('rival');return;}
+          ball.x=32+ball.r;ball.vx=Math.abs(ball.vx);
+        }
+        if(ball.vx>0 && ball.x+ball.r>=W-32) {
+          if(ball.y>=mouthTop && ball.y<=mouthBottom){endPoint('player');return;}
+          ball.x=W-32-ball.r;ball.vx=-Math.abs(ball.vx);
         }
       }
       function frame(now) {
